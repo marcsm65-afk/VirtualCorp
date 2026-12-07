@@ -1,0 +1,9 @@
+---
+- name: Reiniciar BIND9
+  ansible.builtin.systemd_service:
+    name: named
+    state: restarted
+
+- name: Recarregar BIND9
+  ansible.builtin.command: rndc reload
+  changed_when: true

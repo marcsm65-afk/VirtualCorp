@@ -1,0 +1,109 @@
+---
+- name: Comprovar que els registres coincideixen amb les reserves dels serveis
+  ansible.builtin.assert:
+    that:
+      - vcorp_plan_ips[item.hostname] == item.ip_address
+    fail_msg: "{{ item.hostname }}: el pla diu {{ vcorp_plan_ips[item.hostname] | default('res') }} i la reserva {{ item.ip_address }}"
+    quiet: true
+  loop: "{{ terraform_service_ip_assignments }}"
+  loop_control:
+    label: "{{ item.hostname }}"
+
+# La primera vegada el DNS que anuncia Kea es aquest mateix equip, que encara no
+# te BIND9. Es resol amb el reenviador nomes mentre s'instal.la el paquet.
+- name: Consultar si BIND9 ja esta instal·lat
+  ansible.builtin.stat:
+    path: /usr/sbin/named
+  register: bind_dns_binary
+
+- name: Instal·lar BIND9
+  block:
+    - name: Fer servir el reenviador durant la instal·lació
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: "nameserver {{ bind_dns_forwarders[0] }}\n"
+        mode: "0644"
+      when: not bind_dns_binary.stat.exists
+
+    - name: Instal·lar els paquets
+      ansible.builtin.apt:
+        name: [bind9, bind9-utils, bind9-dnsutils]
+        state: present
+        install_recommends: false
+        update_cache: "{{ not bind_dns_binary.stat.exists }}"
+  always:
+    - name: Tornar al DNS propi
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          domain {{ vcorp_internal_domain }}
+          search {{ vcorp_internal_domain }}.
+          nameserver {{ vcorp_dns_server }}
+        mode: "0644"
+      when: not bind_dns_binary.stat.exists
+
+- name: Crear el directori de zones
+  ansible.builtin.file:
+    path: "{{ bind_dns_zone_dir }}"
+    state: directory
+    owner: root
+    group: bind
+    mode: "0750"
+
+# "validate" comprova el fitxer nou abans de substituir el que esta en servei
+- name: Escriure les zones validades
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "{{ bind_dns_zone_dir }}/db.{{ item.name }}"
+    owner: root
+    group: bind
+    mode: "0640"
+    validate: "named-checkzone {{ item.name }} %s"
+  loop: "{{ bind_dns_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: Recarregar BIND9
+
+- name: Escriure les opcions globals validades
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  notify: Reiniciar BIND9
+
+- name: Escriure la llista de zones validada
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+    validate: named-checkconf %s
+  notify: Recarregar BIND9
+
+- name: Validar la configuració sencera i carregar totes les zones
+  ansible.builtin.command: named-checkconf -z /etc/bind/named.conf
+  changed_when: false
+
+- name: Habilitar i iniciar BIND9
+  ansible.builtin.systemd_service:
+    name: named
+    enabled: true
+    state: started
+
+- name: Aplicar les recarregues pendents
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprovar que totes les zones responen amb autoritat
+  ansible.builtin.command: "dig +norecurse +time=2 +tries=2 @{{ vcorp_dns_server }} {{ item.name }} SOA"
+  register: bind_dns_soa
+  changed_when: false
+  until: "'status: NOERROR' in bind_dns_soa.stdout and ' aa' in bind_dns_soa.stdout"
+  retries: 10
+  delay: 2
+  loop: "{{ bind_dns_zones }}"
+  loop_control:
+    label: "{{ item.name }}"

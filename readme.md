@@ -62,3 +62,4 @@ The lab is ready when all four routers can reach one another and each can reach 
 - [Activity 2: templates and equipment](docs/activitat2.md)
 - [Activity 3: Ansible and WireGuard VPN](docs/activitat3.md)
 - [DHCP: Terraform, Kea and relays](docs/activitat4-dhcp.md)
+- [DNS: BIND9](docs/activitat5-dns.md)

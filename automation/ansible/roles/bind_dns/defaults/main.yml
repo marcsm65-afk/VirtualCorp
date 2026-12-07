@@ -1,0 +1,21 @@
+---
+bind_dns_serial: "{{ vcorp_dns_serial }}"
+bind_dns_zones: "{{ vcorp_dns_zones }}"
+bind_dns_primary_ns: "ns1.{{ vcorp_internal_domain }}."
+bind_dns_hostmaster: "hostmaster.{{ vcorp_internal_domain }}."
+bind_dns_zone_dir: /etc/bind/zones
+
+# Clients de confianca: la delegacio sencera (inclou el tunel WireGuard)
+bind_dns_trusted:
+  - 127.0.0.0/8
+  - 10.24.0.0/16
+bind_dns_forwarders:
+  - 8.8.8.8
+
+# Una hora de TTL: les adreces son reserves i canvien poc. El SOA segueix
+# l'RFC 1912; la resposta negativa nomes es guarda 5 minuts.
+bind_dns_ttl: 3600
+bind_dns_refresh: 7200
+bind_dns_retry: 1800
+bind_dns_expire: 1209600
+bind_dns_negative_ttl: 300

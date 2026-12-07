@@ -5,7 +5,22 @@ kea_dhcp_renew_timer: 900
 kea_dhcp_rebind_timer: 1800
 kea_dhcp_config: /etc/kea/kea-dhcp4.conf
 
-# Reserves del pla: servidors, impressores i expositors amb IP i MAC conegudes
-kea_dhcp_reservations: >-
+# Reserves dels equips de VirtualBox: servidors, impressores i expositors del pla
+kea_dhcp_plan_reservations: >-
   {{ vcorp_address_plan | selectattr('assignment', 'equalto', 'reserva')
      | rejectattr('mac', 'equalto', '-') | rejectattr('ip', 'equalto', '-') | list }}
+
+# Reserves dels contenidors: surten de l'inventari que genera Terraform. La IP es
+# la de vcorp_ipv4_cidr o, si no n'hi ha, la de terraform_service_ip_assignments.
+kea_dhcp_service_reservations: >-
+  {%- set out = [] -%}
+  {%- for h in groups['terraform_services'] | default([]) | sort -%}
+  {%- set v = hostvars[h] -%}
+  {%- set ips = [v.vcorp_ipv4_cidr.split('/')[0]] if v.vcorp_ipv4_cidr is defined
+      else terraform_service_ip_assignments | selectattr('hostname', 'equalto', h) | map(attribute='ip_address') | list -%}
+  {%- set _ = out.append({'hostname': v.hostname | default(h), 'network': v.vcorp_network | default(''),
+      'mac': v.vcorp_mac_address | default(''), 'ips': ips, 'ip': ips | first | default('')}) -%}
+  {%- endfor -%}
+  {{ out }}
+
+kea_dhcp_reservations: "{{ kea_dhcp_plan_reservations + kea_dhcp_service_reservations }}"

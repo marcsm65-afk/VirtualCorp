@@ -1,4 +1,16 @@
 ---
+- name: Comprovar que cada servei de Terraform te MAC, xarxa i una sola adreça
+  ansible.builtin.assert:
+    that:
+      - item.mac is match('^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$')
+      - item.network in (vcorp_networks | map(attribute='name'))
+      - item.ips | length == 1
+    fail_msg: "{{ item.hostname }}: MAC '{{ item.mac }}', xarxa '{{ item.network }}', adreces {{ item.ips }}"
+    quiet: true
+  loop: "{{ kea_dhcp_service_reservations }}"
+  loop_control:
+    label: "{{ item.hostname }}"
+
 - name: Comprovar que cada reserva es dins la seva xarxa i fora del pool
   vars:
     net: "{{ vcorp_networks | selectattr('name', 'equalto', item.network) | first }}"

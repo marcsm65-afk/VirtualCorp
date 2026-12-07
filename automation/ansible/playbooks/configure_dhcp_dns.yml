@@ -2,7 +2,7 @@
 - name: Configurar Kea DHCP
   hosts: kea_dhcp
   gather_facts: false
-  tags: [dhcp]
+  tags: [dhcp, dns]
   pre_tasks:
     - name: Esperar que el contenidor respongui
       ansible.builtin.wait_for_connection:
@@ -16,3 +16,41 @@
   tags: [dhcp]
   roles:
     - dhcp_relay
+
+# dns01 pot haver arrencat abans que existis la seva reserva i tenir una adreca
+# del pool. En aquest cas es reinicia perque demani la bona.
+- name: Assegurar que dns01 te la seva adreça reservada
+  hosts: proxmox
+  gather_facts: false
+  tags: [dns]
+  vars:
+    dns_vm_id: "{{ hostvars['dns01'].vcorp_vm_id }}"
+  tasks:
+    - name: Consultar l'adreça de dns01
+      ansible.builtin.command: "pct exec {{ dns_vm_id }} -- hostname -I"
+      register: dns_addr
+      changed_when: false
+
+    - name: Reiniciar dns01 per demanar el lease
+      ansible.builtin.command: "pct reboot {{ dns_vm_id }}"
+      when: vcorp_dns_server not in dns_addr.stdout.split()
+      changed_when: true
+
+    - name: Esperar l'adreça reservada
+      ansible.builtin.command: "pct exec {{ dns_vm_id }} -- hostname -I"
+      register: dns_addr_final
+      changed_when: false
+      until: dns_addr_final.rc == 0 and vcorp_dns_server in dns_addr_final.stdout.split()
+      retries: 30
+      delay: 4
+
+- name: Configurar BIND9
+  hosts: bind_dns
+  gather_facts: false
+  tags: [dns]
+  pre_tasks:
+    - name: Esperar que el contenidor respongui
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+  roles:
+    - bind_dns

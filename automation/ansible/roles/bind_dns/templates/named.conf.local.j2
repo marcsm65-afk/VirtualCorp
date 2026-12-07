@@ -1,0 +1,9 @@
+// {{ ansible_managed }}
+{% for z in bind_dns_zones %}
+zone "{{ z.name }}" {
+    type primary;
+    file "{{ bind_dns_zone_dir }}/db.{{ z.name }}";
+    // Sense reenviament: tot el que hi ha sota d'aquest nom es local
+    forwarders { };
+};
+{% endfor %}

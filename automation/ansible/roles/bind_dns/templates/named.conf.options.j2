@@ -1,0 +1,37 @@
+// {{ ansible_managed }}
+acl "vcorp" {
+{% for n in bind_dns_trusted %}
+    {{ n }};
+{% endfor %}
+};
+
+options {
+    directory "/var/cache/bind";
+
+    listen-on { any; };
+    listen-on-v6 { none; };
+
+    // Nomes responem a VirtualCorp: no som un resolvedor obert
+    allow-query { vcorp; };
+    recursion yes;
+    allow-recursion { vcorp; };
+    allow-query-cache { vcorp; };
+
+    // Un sol servidor: ni transferencies de zona ni actualitzacions dinamiques
+    allow-transfer { none; };
+    allow-update { none; };
+    notify no;
+
+    // Dominis externs
+    forward only;
+    forwarders {
+{% for f in bind_dns_forwarders %}
+        {{ f }};
+{% endfor %}
+    };
+    dnssec-validation auto;
+
+    version none;
+    hostname none;
+    server-id none;
+};

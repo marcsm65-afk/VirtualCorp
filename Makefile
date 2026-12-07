@@ -101,3 +101,14 @@ deploy_dhcp: prepare_proxmox
 
 validate_dhcp:
 	"$(PROJECT_ROOT)/automation/scripts/validate_dhcp.sh" $(VMS)
+
+# ---- DNS: BIND9 ----
+.PHONY: deploy_dns validate_dns
+
+# Inclou el DHCP: dns01 necessita la seva reserva de Kea abans de configurar BIND9
+deploy_dns: prepare_proxmox
+	$(MAKE) terraform_apply
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/configure_dhcp_dns.yml
+
+validate_dns:
+	"$(PROJECT_ROOT)/automation/scripts/validate_dns.sh" $(VMS)

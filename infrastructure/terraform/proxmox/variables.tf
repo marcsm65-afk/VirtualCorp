@@ -106,3 +106,27 @@ variable "dhcp01" {
     disk_gb   = 6
   }
 }
+
+variable "dns01" {
+  description = "Identitat i recursos del contenidor dns01 (IP per DHCP)"
+  type = object({
+    vm_id     = number
+    mac       = string
+    cores     = number
+    memory_mb = number
+    disk_gb   = number
+  })
+  default = {
+    vm_id     = 202
+    mac       = "02:00:00:00:00:89" # MAC local; 0x89 = 8 * 16 + 9 = 137
+    cores     = 1
+    memory_mb = 512
+    disk_gb   = 6
+  }
+}
+
+variable "service_network" {
+  description = "Xarxa de VirtualCorp on son els contenidors de servei"
+  type        = string
+  default     = "privada"
+}

@@ -17,6 +17,7 @@ L'estat (`terraform.tfstate`), `.terraform/` i els plans desats tampoc no es ver
 | `make terraform_plan` | `init` i `plan` |
 | `make terraform_apply` | `init`, `validate`, `plan` i aplica exactament aquell pla |
 | `make deploy_dhcp` | Desplegament complet del DHCP |
+| `make deploy_dns` | Desplegament complet del DHCP i el DNS |
 
 L'API s'abasta per WireGuard si el túnel està actiu. Si no, `automation/scripts/with_pve_api.sh` obre un túnel SSH temporal a través de `mikrotik0`.
 
@@ -27,8 +28,11 @@ La primera vegada la plantilla Debian 13 (124 MB) triga uns 20 minuts a baixar: 
 | Recurs | ID | Adreça | Passarel·la | Bridge | MAC | CPU / RAM / disc |
 |---|---|---|---|---|---|---|
 | `dhcp01` | 201 | 10.24.0.136/26 (fixa) | 10.24.0.129 | `vmbr0` (xarxa `privada`) | 02:00:00:00:00:88 | 1 / 512 MB / 6 GB |
+| `dns01` | 202 | DHCP (reserva 10.24.0.137) | per DHCP | `vmbr0` (xarxa `privada`) | 02:00:00:00:00:89 | 1 / 512 MB / 6 GB |
 
 Plantilla: `debian-13-standard_13.6-1_amd64`, comprovada amb el sha512 publicat per Proxmox.
+
+`inventory.tf` escriu l'inventari Ansible dels serveis (`automation/ansible/inventories/proxmox_lxc.yml`, no versionat).
 
 Els contenidors són sense privilegis. L'única funció activada és `nesting`, que el systemd de Debian 13 necessita per crear els seus espais de noms.
 

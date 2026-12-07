@@ -1,0 +1,21 @@
+; {{ ansible_managed }}
+$TTL {{ bind_dns_ttl }}
+$ORIGIN {{ item.name }}.
+@   IN SOA {{ bind_dns_primary_ns }} {{ bind_dns_hostmaster }} (
+        {{ bind_dns_serial }} ; serial
+        {{ bind_dns_refresh }} ; refresh
+        {{ bind_dns_retry }} ; retry
+        {{ bind_dns_expire }} ; expire
+        {{ bind_dns_negative_ttl }} ) ; TTL negatiu
+@   IN NS  {{ bind_dns_primary_ns }}
+{% for d in item.delegations | default([]) %}
+{{ d }} IN NS {{ bind_dns_primary_ns }}
+{% endfor %}
+
+{% for r in item.records %}
+{% if r.cname is defined %}
+{{ r.name }} IN CNAME {{ r.cname }}
+{% else %}
+{{ r.name }} IN A {{ r.ip if r.ip is defined else vcorp_plan_ips[r.host] }}
+{% endif %}
+{% endfor %}

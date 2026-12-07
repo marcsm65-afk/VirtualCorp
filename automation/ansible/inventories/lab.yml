@@ -41,11 +41,3 @@ all:
         ansible_user: root
         ansible_ssh_private_key_file: "{{ vcorp_ssh_key }}"
         ansible_ssh_common_args: "{{ vcorp_jump_args }}"
-    kea_dhcp:
-      hosts:
-        dhcp01:
-          ansible_host: 10.24.0.136
-      vars:
-        ansible_user: root
-        ansible_ssh_private_key_file: "{{ vcorp_ssh_key }}"
-        ansible_ssh_common_args: "{{ vcorp_jump_args }}"

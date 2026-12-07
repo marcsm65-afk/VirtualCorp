@@ -209,3 +209,6 @@ venv/
 .venv/
 
 .secrets/
+
+# Inventari Ansible generat per Terraform
+automation/ansible/inventories/proxmox_lxc.yml

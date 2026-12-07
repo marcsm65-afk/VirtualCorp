@@ -1,0 +1,5 @@
+---
+# Adreca que Kea ha de reservar als serveis de Terraform configurats amb DHCP
+terraform_service_ip_assignments:
+  - hostname: dns01
+    ip_address: "{{ vcorp_dns_server }}"
