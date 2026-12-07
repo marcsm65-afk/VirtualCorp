@@ -34,6 +34,11 @@ deploy_clone() {
   vbm modifyvm "$name" --memory "$ram" --cpus "$cpus" \
     --nic1 intnet --intnet1 "$net" --nictype1 virtio --cableconnected1 on \
     --nic2 none --nic3 none --nic4 none
+  # clonevm hereta el grup de la plantilla; el fixem aqui
+  vbm modifyvm "$name" --groups "$VM_EQUIPMENT_GROUP"
+  # MAC fixa segons el pla d'adrecament: les reserves DHCP sobreviuen a un redesplegament
+  local mac; mac="$(plan_mac "$name")"
+  [ -z "$mac" ] || vbm modifyvm "$name" --macaddress1 "$mac"
   # El serial DMI es el que el servei firstboot fa servir com a hostname
   vbm setextradata "$name" "VBoxInternal/Devices/pcbios/0/Config/DmiSystemSerial" "$name"
   vbm setextradata "$name" "VBoxInternal/Devices/pcbios/0/Config/DmiSystemProduct" "VirtualCorp-$kind"

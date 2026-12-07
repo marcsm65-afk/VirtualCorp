@@ -79,9 +79,12 @@ log_info "Creant VM $PVE_VM_NAME"
 vbm createvm --name "$PVE_VM_NAME" --ostype Debian_64 --register --groups "$VM_EQUIPMENT_GROUP" >/dev/null
 vbm modifyvm "$PVE_VM_NAME" --memory "$PVE_RAM_MB" --cpus "$PVE_CPUS" --vram 16 --graphicscontroller vmsvga \
   --ioapic on --boot1 dvd --boot2 disk --boot3 none --boot4 none \
-  --nic1 intnet --intnet1 "$PVE_NET" --nictype1 virtio \
+  --nic1 intnet --intnet1 "$PVE_NET" --nictype1 virtio --nicpromisc1 allow-all \
   --nested-hw-virt on --audio-driver none --usb off \
   || { log_err "No s'ha pogut activar --nested-hw-virt (VirtualBox/CPU no ho suporten?)"; exit 1; }
+# Promiscu: els contenidors surten pel bridge amb la seva propia MAC.
+PVE_MAC="$(plan_mac "$PVE_VM_NAME")"
+[ -z "$PVE_MAC" ] || vbm modifyvm "$PVE_VM_NAME" --macaddress1 "$PVE_MAC"
 D="$(vm_dir "$PVE_VM_NAME")"
 vbm createmedium disk --filename "$D/$PVE_VM_NAME.vdi" --size "$PVE_DISK_MB" --format VDI >/dev/null
 vbm storagectl "$PVE_VM_NAME" --name SATA --add sata --controller IntelAhci

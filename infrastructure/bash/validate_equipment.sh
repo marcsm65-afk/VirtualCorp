@@ -30,5 +30,5 @@ vbm showvminfo "$PVE_VM_NAME" --machinereadable 2>/dev/null | grep -q '^nested-h
 
 echo
 log_info "Proves de xarxa (a ma): entra a mikrotik0 i fes /ip dhcp-server lease print"
-log_info "i  ssh -J admin@<mikrotik0> sysadmin@<ip-clon>  /  ping 10.24.0.140 (pve01)"
+log_info "i  ssh -J admin@<mikrotik0> sysadmin@<ip-clon>  /  ping 10.24.0.133 (pve01)"
 exit "$fail"

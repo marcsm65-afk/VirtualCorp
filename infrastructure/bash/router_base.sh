@@ -683,7 +683,7 @@ int_to_ip() {
 # generate_dhcp_config RSC IPS_ARRAY INTNETS_ARRAY
 # Per cada xarxa que no comenci per "rt" afegeix pool + servidor DHCP.
 # Rang: des de la porta d'enllac + DHCP_POOL_OFFSET fins a l'ultima adreca util
-# (aixi les primeres adreces queden lliures per a IPs estatiques, com pve01 = .140).
+# (aixi les primeres adreces queden lliures per a IPs estatiques, com pve01 = .133).
 generate_dhcp_config() {
     local rsc_file="$1"
     local -n d_ips="$2"

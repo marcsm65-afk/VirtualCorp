@@ -81,3 +81,9 @@ check_keys() {
   [ -s "$SYSADMIN_PUB_KEY_FILE" ] || { log_err "No trobo la clau de l'alumne: $SYSADMIN_PUB_KEY_FILE (fes 'make ssh-keys')"; exit 1; }
   [ -s "$AUDIT_PUB_KEY_FILE" ]    || { log_err "No trobo la clau del professor: $AUDIT_PUB_KEY_FILE"; exit 1; }
 }
+
+# plan_mac NOM -> MAC del pla d'adrecament en format VirtualBox (buit si no en te)
+ADDRESS_PLAN="${ADDRESS_PLAN:-$REPO_ROOT/configs/address-plan.tsv}"
+plan_mac() {
+  awk -F'\t' -v n="$1" '$1 == n && $4 != "-" { gsub(":", "", $4); print toupper($4) }' "$ADDRESS_PLAN"
+}
