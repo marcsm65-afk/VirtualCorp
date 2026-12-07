@@ -58,3 +58,23 @@ delete_equipment:
 
 delete_templates:
 	DELETE_TEMPLATES=1 bash infrastructure/bash/delete_equipment.sh
+
+# ---- Activitat 3: Ansible i VPN ----
+ANSIBLE_DIR := $(PROJECT_ROOT)/automation/ansible
+ROUTER_MGMT_IPS := 10.24.0.226 10.24.0.230 10.24.0.234
+.PHONY: ansible_requirements start_routers stop_routers trust_routers configure_vpn
+
+ansible_requirements:
+	cd "$(ANSIBLE_DIR)" && ansible-galaxy collection install -r requirements.yml
+
+start_routers:
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/start_routers.yml
+
+stop_routers:
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/stop_routers.yml
+
+trust_routers: start_routers
+	"$(BOOTSTRAP_DIR)/trust_routers.sh" $(ROUTER_MGMT_IPS)
+
+configure_vpn: ansible_requirements trust_routers
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/configure_wireguard.yml

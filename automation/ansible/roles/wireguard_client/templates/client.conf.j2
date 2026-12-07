@@ -1,0 +1,9 @@
+[Interface]
+PrivateKey = {{ lookup('ansible.builtin.file', vpn_artifacts_dir ~ '/' ~ item.name ~ '.key') }}
+Address = {{ item.address }}/32
+
+[Peer]
+PublicKey = {{ hostvars['mikrotik0']['wireguard_server_public_key'] }}
+Endpoint = {{ vpn_endpoint_host }}:{{ vpn_forward_port }}
+AllowedIPs = {{ ([vpn_network] + vpn_authorized_networks) | join(', ') }}
+PersistentKeepalive = {{ wireguard_client_keepalive }}

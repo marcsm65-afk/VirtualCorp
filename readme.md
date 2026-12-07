@@ -55,3 +55,9 @@ ping 1.1.1.1 count=4
 ```
 
 The lab is ready when all four routers can reach one another and each can reach the internet.
+
+## Documentation by activity
+
+- [Activity 1: routers](docs/entrega.md)
+- [Activity 2: templates and equipment](docs/activitat2.md)
+- [Activity 3: Ansible and WireGuard VPN](docs/activitat3.md)

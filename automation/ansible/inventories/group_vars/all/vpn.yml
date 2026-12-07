@@ -1,0 +1,37 @@
+---
+# Valors NO secrets de la VPN WireGuard. Les claus privades no son mai aqui.
+
+# Tunel: 10.24.10.0/24 no es superposa amb cap xarxa de la delegacio 24.
+vpn_network: 10.24.10.0/24
+vpn_server_address: 10.24.10.1/24
+vpn_interface: wg-vpn
+vpn_listen_port: 51820
+
+# Reenviament UDP de VirtualBox: node de control -> mikrotik0 (NIC1 NAT).
+# 127.0.0.1 nomes accepta clients d'aquest mateix ordinador.
+vpn_forward_rule: wireguard
+vpn_forward_listen: 127.0.0.1
+vpn_forward_port: 51820
+
+# Adreca a la qual es connecta el client. Per a un client extern:
+#   ansible-playbook ... -e vpn_endpoint_host=<adreca> -e vpn_forward_listen=0.0.0.0
+vpn_endpoint_host: 127.0.0.1
+
+vpn_clients:
+  - name: sysadmin
+    address: 10.24.10.2
+
+# Xarxes a les quals pot arribar el client. Direccio (10.24.3.128/25) en queda
+# fora expressament: l'enunciat demana que estigui aillada.
+vpn_authorized_networks:
+  - 10.24.0.0/25    # planta baixa
+  - 10.24.0.128/26  # zona privada (pve01 i serveis)
+  - 10.24.0.192/27  # DMZ
+  - 10.24.0.224/29  # enllacos router0-1 i router1-2 (gestio)
+  - 10.24.0.232/30  # enllac router2-3 (gestio)
+  - 10.24.1.0/24    # planta 1
+  - 10.24.2.0/24    # planta 2
+  - 10.24.3.0/25    # planta 3
+
+# Directori local ignorat per Git
+vpn_artifacts_dir: "{{ inventory_dir }}/../../../artifacts/vpn"

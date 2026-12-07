@@ -1,0 +1,3 @@
+---
+wireguard_client_wg_bin: wg
+wireguard_client_keepalive: 25

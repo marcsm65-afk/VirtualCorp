@@ -1,0 +1,141 @@
+---
+# Cada ordre comprova primer si l'objecte existeix amb els valors correctes i
+# nomes escriu "CANVIAT" quan ha hagut de crear-lo o corregir-lo.
+- name: Crear o corregir la interfície WireGuard
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/interface wireguard find where name="{{ vpn_interface }}"]] = 0)
+        do={ /interface wireguard add name="{{ vpn_interface }}" listen-port={{ vpn_listen_port }}; :put "CANVIAT" }
+        else={ :if ([:len [/interface wireguard find where name="{{ vpn_interface }}" and listen-port={{ vpn_listen_port }} and disabled=no]] = 0)
+        do={ /interface wireguard set [find where name="{{ vpn_interface }}"] listen-port={{ vpn_listen_port }} disabled=no; :put "CANVIAT" }
+        else={ :put "CORRECTE" } }
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+- name: Assignar l'adreça del túnel
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/ip address find where interface="{{ vpn_interface }}" and address="{{ vpn_server_address }}" and disabled=no]] = 0)
+        do={ /ip address remove [find where interface="{{ vpn_interface }}"];
+        /ip address add address={{ vpn_server_address }} interface="{{ vpn_interface }}" comment="{{ wireguard_server_comment }}"; :put "CANVIAT" }
+        else={ :put "CORRECTE" }
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+- name: Registrar cada client com a peer
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/interface wireguard peers find where interface="{{ vpn_interface }}" and name="{{ item.name }}"
+        and public-key="{{ hostvars['localhost']['wireguard_client_public_keys'][item.name] }}"
+        and allowed-address="{{ item.address }}/32" and disabled=no]] = 0)
+        do={ /interface wireguard peers remove [find where interface="{{ vpn_interface }}" and name="{{ item.name }}"];
+        /interface wireguard peers add interface="{{ vpn_interface }}" name="{{ item.name }}"
+        public-key="{{ hostvars['localhost']['wireguard_client_public_keys'][item.name] }}"
+        allowed-address={{ item.address }}/32 comment="{{ wireguard_server_comment }}"; :put "CANVIAT" }
+        else={ :put "CORRECTE" }
+  loop: "{{ vpn_clients }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+- name: Definir les xarxes autoritzades
+  community.routeros.command:
+    commands:
+      - >-
+        :if ([:len [/ip firewall address-list find where list="{{ wireguard_server_address_list }}" and address="{{ item }}"]] = 0)
+        do={ /ip firewall address-list add list="{{ wireguard_server_address_list }}" address={{ item }}
+        comment="{{ wireguard_server_comment }}"; :put "CANVIAT" } else={ :put "CORRECTE" }
+  loop: "{{ vpn_authorized_networks }}"
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+- name: Retirar xarxes que ja no estan autoritzades
+  community.routeros.command:
+    commands:
+      - >-
+        :local n 0; :foreach i in=[/ip firewall address-list find where list="{{ wireguard_server_address_list }}"] do={
+        :local a [/ip firewall address-list get $i address];
+        :if ([:typeof [:find ",{{ vpn_authorized_networks | join(',') }}," (",".$a.",")]] = "nil")
+        do={ /ip firewall address-list remove $i; :set n ($n+1) } };
+        :if ($n > 0) do={ :put "CANVIAT" } else={ :put "CORRECTE" }
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+# Les regles "accept" es col.loquen davant de la primera regla "drop"/"reject"
+# de la mateixa cadena; les "drop" van al final. El comentari porta una empremta
+# de la regla: si canvia el contingut, la regla es torna a crear.
+- name: Aplicar les regles del tallafoc
+  community.routeros.command:
+    commands:
+      - >-
+        :local p "{{ wireguard_server_comment }} {{ item.id }} ";
+        :local c ($p."{{ (item.chain ~ item.action ~ item.match) | hash('sha1') | truncate(8, true, '') }}");
+        :if ([:len [/ip firewall filter find where comment=$c and chain={{ item.chain }} and action={{ item.action }} and !disabled]] = 0)
+        do={ /ip firewall filter remove [find where comment~("^".$p) or comment="{{ wireguard_server_comment }} {{ item.id }}"];
+        :local d [/ip firewall filter find where chain={{ item.chain }} and (action=drop or action=reject) and dynamic=no];
+        :if ("{{ item.action }}" = "accept" and [:len $d] > 0)
+        do={ /ip firewall filter add chain={{ item.chain }} action={{ item.action }} {{ item.match }} comment=$c place-before=[:pick $d 0] }
+        else={ /ip firewall filter add chain={{ item.chain }} action={{ item.action }} {{ item.match }} comment=$c };
+        :put "CANVIAT" } else={ :put "CORRECTE" }
+  loop:
+    - id: in-udp
+      chain: input
+      action: accept
+      match: "protocol=udp dst-port={{ vpn_listen_port }} in-interface=ether1"
+    - id: in-estat
+      chain: input
+      action: accept
+      match: "in-interface={{ vpn_interface }} connection-state=established,related"
+    - id: in-icmp
+      chain: input
+      action: accept
+      match: "in-interface={{ vpn_interface }} protocol=icmp"
+    - id: in-tcp
+      chain: input
+      action: accept
+      match: "in-interface={{ vpn_interface }} protocol=tcp dst-port={{ wireguard_server_input_tcp_ports }}"
+    - id: in-dns
+      chain: input
+      action: accept
+      match: "in-interface={{ vpn_interface }} protocol=udp dst-port=53"
+    - id: in-drop
+      chain: input
+      action: drop
+      match: "in-interface={{ vpn_interface }}"
+    - id: fw-estat
+      chain: forward
+      action: accept
+      match: "in-interface={{ vpn_interface }} connection-state=established,related"
+    - id: fw-xarxes
+      chain: forward
+      action: accept
+      match: "in-interface={{ vpn_interface }} src-address={{ vpn_network }} dst-address-list={{ wireguard_server_address_list }}"
+    - id: fw-drop
+      chain: forward
+      action: drop
+      match: "in-interface={{ vpn_interface }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: wireguard_server_result
+  changed_when: "'CANVIAT' in wireguard_server_result.stdout[0]"
+  failed_when: "'CANVIAT' not in wireguard_server_result.stdout[0] and 'CORRECTE' not in wireguard_server_result.stdout[0]"
+
+- name: Llegir la clau pública del servidor
+  community.routeros.command:
+    commands:
+      - ':put [/interface wireguard get [find where name="{{ vpn_interface }}"] public-key]'
+  register: wireguard_server_pub
+  changed_when: false
+
+- name: Desar la clau pública per al fitxer del client
+  ansible.builtin.set_fact:
+    wireguard_server_public_key: "{{ wireguard_server_pub.stdout[0] | regex_search('[A-Za-z0-9+/]{43}=') }}"

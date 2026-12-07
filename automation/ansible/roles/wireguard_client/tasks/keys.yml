@@ -1,0 +1,32 @@
+---
+- name: Crear el directori local protegit
+  ansible.builtin.file:
+    path: "{{ vpn_artifacts_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Generar la clau privada del client si no existeix
+  ansible.builtin.shell:
+    cmd: "umask 077 && {{ wireguard_client_wg_bin }} genkey > {{ item.name }}.key"
+    chdir: "{{ vpn_artifacts_dir }}"
+    creates: "{{ item.name }}.key"
+  loop: "{{ vpn_clients }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Derivar la clau pública
+  ansible.builtin.shell:
+    cmd: "{{ wireguard_client_wg_bin }} pubkey < {{ item.name }}.key"
+    chdir: "{{ vpn_artifacts_dir }}"
+  loop: "{{ vpn_clients }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: wireguard_client_pub
+  changed_when: false
+  no_log: true
+
+- name: Desar les claus públiques per al servidor
+  ansible.builtin.set_fact:
+    wireguard_client_public_keys: >-
+      {{ dict(vpn_clients | map(attribute='name') | zip(wireguard_client_pub.results | map(attribute='stdout'))) }}

@@ -1,0 +1,26 @@
+---
+all:
+  children:
+    vbox:
+      hosts:
+        localhost:
+          ansible_connection: local
+          ansible_python_interpreter: "{{ ansible_playbook_python }}"
+          vboxmanage_bin: VBoxManage
+          mikrotik_routers:
+            - mikrotik0
+            - mikrotik1
+            - mikrotik2
+            - mikrotik3
+    routeros:
+      hosts:
+        mikrotik0:
+          ansible_host: 127.0.0.1
+          ansible_port: 2200
+      vars:
+        ansible_connection: ansible.netcommon.network_cli
+        ansible_network_os: community.routeros.routeros
+        # El sufix +cet1024w treu els colors i els salts de linia de la consola
+        # (recomanacio de community.routeros); l'usuari real es sysadmin.
+        ansible_user: sysadmin+cet1024w
+        ansible_ssh_private_key_file: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/vcorp_sysadmin"

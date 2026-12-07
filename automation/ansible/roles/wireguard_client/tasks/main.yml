@@ -1,0 +1,10 @@
+---
+- name: Escriure el fitxer de configuració de cada client
+  ansible.builtin.template:
+    src: client.conf.j2
+    dest: "{{ vpn_artifacts_dir }}/vcorp-{{ item.name }}.conf"
+    mode: "0600"
+  loop: "{{ vpn_clients }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true

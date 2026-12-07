@@ -1,0 +1,5 @@
+---
+wireguard_server_address_list: vpn-autoritzades
+wireguard_server_comment: "VPN-WG"
+# Ports del propi router accessibles des del tunel
+wireguard_server_input_tcp_ports: "22,53"

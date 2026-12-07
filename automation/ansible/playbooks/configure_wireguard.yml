@@ -1,0 +1,45 @@
+---
+- name: Preparar les claus dels clients i el reenviament UDP
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Generar o llegir les claus dels clients
+      ansible.builtin.include_role:
+        name: wireguard_client
+        tasks_from: keys
+
+    - name: Consultar els reenviaments de mikrotik0
+      ansible.builtin.command:
+        argv: ["{{ vboxmanage_bin }}", showvminfo, mikrotik0, --machinereadable]
+      register: vm_info
+      changed_when: false
+
+    - name: Reenviar el port UDP cap a mikrotik0
+      vars:
+        rule: "{{ vpn_forward_rule }},udp,{{ vpn_forward_listen }},{{ vpn_forward_port }},,{{ vpn_listen_port }}"
+        running: "{{ 'VMState=\"running\"' in vm_info.stdout }}"
+        exists: "{{ ('=\"' ~ vpn_forward_rule ~ ',udp,') in vm_info.stdout }}"
+      when: ('="' ~ rule ~ '"') not in vm_info.stdout
+      block:
+        - name: Esborrar el reenviament antic
+          ansible.builtin.command:
+            argv: "{{ [vboxmanage_bin] + (['controlvm', 'mikrotik0', 'natpf1'] if running else ['modifyvm', 'mikrotik0', '--natpf1']) + ['delete', vpn_forward_rule] }}"
+          when: exists
+          changed_when: true
+
+        - name: Crear el reenviament
+          ansible.builtin.command:
+            argv: "{{ [vboxmanage_bin] + (['controlvm', 'mikrotik0', 'natpf1'] if running else ['modifyvm', 'mikrotik0', '--natpf1']) + [rule] }}"
+          changed_when: true
+
+- name: Configurar el servidor WireGuard
+  hosts: mikrotik0
+  gather_facts: false
+  roles:
+    - wireguard_server
+
+- name: Escriure els fitxers dels clients
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - wireguard_client
