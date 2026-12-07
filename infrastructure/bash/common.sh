@@ -61,10 +61,13 @@ log_err() {
     echo -e "${RED}[ERROR]${NC} $*"
 }
 
+# Alias: part del codi antic crida log_error
+log_error() { log_err "$@"; }
+
 wait_ssh() {
     local ip="${1:-127.0.0.1}"
     local port="${2:-22}"
-    local max_wait="${3:-60}"
+    local max_wait="${3:-${SSH_WAIT_MAX:-180}}"
     local elapsed=0
     local interval=5
 

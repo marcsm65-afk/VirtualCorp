@@ -40,3 +40,21 @@ ssh-keys:
 
 routeros-box:
 	"$(BOOTSTRAP_DIR)/create_mikrotik_box.sh"
+
+# ---- Activitat 2: plantilles i equips ----
+.PHONY: create_templates deploy_equipment validate_equipment delete_equipment delete_templates
+
+create_templates:
+	bash infrastructure/bash/create_templates.sh
+
+deploy_equipment:
+	bash infrastructure/bash/deploy_equipment.sh
+
+validate_equipment:
+	bash infrastructure/bash/validate_equipment.sh
+
+delete_equipment:
+	bash infrastructure/bash/delete_equipment.sh
+
+delete_templates:
+	DELETE_TEMPLATES=1 bash infrastructure/bash/delete_equipment.sh

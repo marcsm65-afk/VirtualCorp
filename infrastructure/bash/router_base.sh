@@ -585,6 +585,7 @@ generate_router_config() {
     local ips_name="$3"
     local nat=$4
     local name=$5
+    local intnets_name="${6:-}"
 
     local -n ref_ips="$ips_name"
 
@@ -642,9 +643,82 @@ EOF
     if [[ "$nat" == true ]]; then
         cat >> "$rsc_file" <<EOF
 /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade
+/ip dns set allow-remote-requests=yes
 EOF
     fi
 
+    # -----------------------------------------------------
+    # SSH: permetre salts (ssh -J) a traves del router
+    # -----------------------------------------------------
+
+    cat >> "$rsc_file" <<EOF
+/ip ssh set forwarding-enabled=both
+EOF
+
+    # -----------------------------------------------------
+    # DHCP a les xarxes d'equips (no als enllacos rt*)
+    # -----------------------------------------------------
+
+    if [[ -n "$intnets_name" ]]; then
+        generate_dhcp_config "$rsc_file" "$ips_name" "$intnets_name"
+    fi
+
+}
+
+# ---------------------------------------------------------
+# Utilitats d'adreces IPv4
+# ---------------------------------------------------------
+
+ip_to_int() {
+    local a b c d
+    IFS=. read -r a b c d <<<"$1"
+    echo $(( (a << 24) | (b << 16) | (c << 8) | d ))
+}
+
+int_to_ip() {
+    local n="$1"
+    echo "$(( (n >> 24) & 255 )).$(( (n >> 16) & 255 )).$(( (n >> 8) & 255 )).$(( n & 255 ))"
+}
+
+# generate_dhcp_config RSC IPS_ARRAY INTNETS_ARRAY
+# Per cada xarxa que no comenci per "rt" afegeix pool + servidor DHCP.
+# Rang: des de la porta d'enllac + DHCP_POOL_OFFSET fins a l'ultima adreca util
+# (aixi les primeres adreces queden lliures per a IPs estatiques, com pve01 = .140).
+generate_dhcp_config() {
+    local rsc_file="$1"
+    local -n d_ips="$2"
+    local -n d_nets="$3"
+    local offset="${DHCP_POOL_OFFSET:-20}"
+    local dns="${DHCP_DNS_SERVER:-10.24.0.225}"
+    local domain="${DHCP_DOMAIN:-vcorp24.local}"
+
+    local idx net cidr gw len gw_i mask net_i bcast_i first last iface
+    for idx in "${!d_ips[@]}"; do
+        net="${d_nets[$idx]}"
+        [[ "$net" == rt* ]] && continue
+
+        cidr="${d_ips[$idx]}"
+        gw="${cidr%/*}"
+        len="${cidr#*/}"
+        gw_i="$(ip_to_int "$gw")"
+        mask=$(( (0xFFFFFFFF << (32 - len)) & 0xFFFFFFFF ))
+        net_i=$(( gw_i & mask ))
+        bcast_i=$(( net_i | (~mask & 0xFFFFFFFF) ))
+        first=$(( gw_i + offset ))
+        last=$(( bcast_i - 1 ))
+        iface="ether$((idx + 2))"
+
+        if (( first > last )); then
+            log_warn "Xarxa $net massa petita per a DHCP amb offset $offset; s'omet."
+            continue
+        fi
+
+        cat >> "$rsc_file" <<EOF
+/ip pool add name=pool_${net} ranges=$(int_to_ip "$first")-$(int_to_ip "$last")
+/ip dhcp-server add name=dhcp_${net} interface=${iface} address-pool=pool_${net} lease-time=1h disabled=no
+/ip dhcp-server network add address=$(int_to_ip "$net_i")/${len} gateway=${gw} dns-server=${dns} domain=${domain}
+EOF
+    done
 }
 
 # =========================================================
@@ -657,6 +731,7 @@ apply_router_config() {
     local gateway="$3"
     local ips_name="$4"
     local nat="$5"
+    local intnets_name="${6:-}"
 
     local rsc_file="/tmp/${name}_config.rsc"
 
@@ -668,6 +743,7 @@ apply_router_config() {
         "$ips_name" \
         "$nat" \
         "$name" \
+        "$intnets_name" \
         || return 1
 
 
@@ -874,6 +950,7 @@ create_router() {
         "$gateway" \
         ips \
         "$nat" \
+        intnets \
         || return 1
 
 
