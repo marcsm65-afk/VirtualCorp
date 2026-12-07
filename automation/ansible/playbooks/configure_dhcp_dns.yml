@@ -1,0 +1,18 @@
+---
+- name: Configurar Kea DHCP
+  hosts: kea_dhcp
+  gather_facts: false
+  tags: [dhcp]
+  pre_tasks:
+    - name: Esperar que el contenidor respongui
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+  roles:
+    - kea_dhcp
+
+- name: Configurar els relays DHCP dels routers
+  hosts: routeros
+  gather_facts: false
+  tags: [dhcp]
+  roles:
+    - dhcp_relay

@@ -1,0 +1,36 @@
+---
+# El DHCP provisional de l'activitat 2 (objectes dhcp_* i pool_*) competiria amb Kea.
+- name: Retirar el servidor DHCP provisional del router
+  community.routeros.command:
+    commands:
+      - >-
+        :local s [/ip dhcp-server find where name="dhcp_{{ item.name }}"]; :local p [/ip pool find where name="pool_{{ item.name }}"];
+        :if ([:len $s] + [:len $p] > 0)
+        do={ /ip dhcp-server remove $s; /ip dhcp-server network remove [find where gateway="{{ item.gateway }}"];
+        /ip pool remove $p; :put "CANVIAT" } else={ :put "CORRECTE" }
+  loop: "{{ dhcp_relay_entries }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: dhcp_relay_result
+  changed_when: "'CANVIAT' in dhcp_relay_result.stdout[0]"
+  failed_when: "'CANVIAT' not in dhcp_relay_result.stdout[0] and 'CORRECTE' not in dhcp_relay_result.stdout[0]"
+
+- name: Crear, corregir o habilitar els relays
+  community.routeros.command:
+    commands:
+      - >-
+        :local r [/ip dhcp-relay find where name="{{ item.relay }}"];
+        :if ([:len $r] = 0)
+        do={ /ip dhcp-relay add name="{{ item.relay }}" interface={{ item.interface }} dhcp-server={{ dhcp_relay_server }} local-address={{ item.gateway }} disabled=no; :put "CANVIAT" }
+        else={ :if ([/ip dhcp-relay get $r interface] = "{{ item.interface }}"
+        and [:tostr [/ip dhcp-relay get $r dhcp-server]] = "{{ dhcp_relay_server }}"
+        and [:tostr [/ip dhcp-relay get $r local-address]] = "{{ item.gateway }}"
+        and [/ip dhcp-relay get $r disabled] = false)
+        do={ :put "CORRECTE" }
+        else={ /ip dhcp-relay set $r interface={{ item.interface }} dhcp-server={{ dhcp_relay_server }} local-address={{ item.gateway }} disabled=no; :put "CANVIAT" } }
+  loop: "{{ dhcp_relay_entries }}"
+  loop_control:
+    label: "{{ item.relay }}"
+  register: dhcp_relay_result
+  changed_when: "'CANVIAT' in dhcp_relay_result.stdout[0]"
+  failed_when: "'CANVIAT' not in dhcp_relay_result.stdout[0] and 'CORRECTE' not in dhcp_relay_result.stdout[0]"

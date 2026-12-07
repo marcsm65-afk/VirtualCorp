@@ -656,10 +656,11 @@ EOF
 EOF
 
     # -----------------------------------------------------
-    # DHCP a les xarxes d'equips (no als enllacos rt*)
+    # DHCP local a les xarxes d'equips (no als enllacos rt*). Desactivat per
+    # defecte: el DHCP el dona Kea (make deploy_dhcp). ROUTER_DHCP=1 l'activa.
     # -----------------------------------------------------
 
-    if [[ -n "$intnets_name" ]]; then
+    if [[ "${ROUTER_DHCP:-0}" == 1 && -n "$intnets_name" ]]; then
         generate_dhcp_config "$rsc_file" "$ips_name" "$intnets_name"
     fi
 

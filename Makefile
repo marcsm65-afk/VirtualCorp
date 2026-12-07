@@ -78,3 +78,26 @@ trust_routers: start_routers
 
 configure_vpn: ansible_requirements trust_routers
 	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/configure_wireguard.yml
+
+# ---- DHCP: Terraform i Kea ----
+TF_DIR := $(PROJECT_ROOT)/infrastructure/terraform/proxmox
+PVE_API := $(PROJECT_ROOT)/automation/scripts/with_pve_api.sh
+.PHONY: prepare_proxmox terraform_plan terraform_apply deploy_dhcp validate_dhcp
+
+prepare_proxmox: ansible_requirements trust_routers
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/prepare_proxmox.yml
+
+terraform_plan:
+	cd "$(TF_DIR)" && terraform init -input=false && "$(PVE_API)" terraform plan -input=false -var-file=terraform.local.tfvars
+
+# Desa el pla, el mostra i aplica exactament aquell pla
+terraform_apply:
+	cd "$(TF_DIR)" && terraform init -input=false && terraform validate \
+	  && "$(PVE_API)" sh -c 'trap "rm -f deploy.tfplan" EXIT; umask 077; terraform plan -input=false -var-file=terraform.local.tfvars -out=deploy.tfplan && terraform apply -input=false deploy.tfplan'
+
+deploy_dhcp: prepare_proxmox
+	$(MAKE) terraform_apply
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/configure_dhcp_dns.yml --tags dhcp
+
+validate_dhcp:
+	"$(PROJECT_ROOT)/automation/scripts/validate_dhcp.sh" $(VMS)

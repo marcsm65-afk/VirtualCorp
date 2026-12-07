@@ -1,0 +1,109 @@
+---
+# Amb un sol node l'alta disponibilitat no serveix, i el seu watchdog (softdog)
+# reinicia pve01 quan el rellotge de la VM es retarda perque l'amfitrio va carregat.
+- name: Desactivar els serveis d'alta disponibilitat
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - pve-ha-lrm
+    - pve-ha-crm
+
+- name: Emmascarar el watchdog
+  ansible.builtin.systemd_service:
+    name: watchdog-mux
+    masked: true
+    state: stopped
+
+- name: Evitar que es carregui softdog
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/vcorp-no-softdog.conf
+    content: "blacklist softdog\n"
+    mode: "0644"
+
+- name: Consultar els rols de Proxmox
+  ansible.builtin.command: pveum role list --output-format json
+  register: proxmox_node_roles
+  changed_when: false
+
+- name: Crear o corregir el rol de Terraform
+  vars:
+    current: "{{ proxmox_node_roles.stdout | from_json | selectattr('roleid', 'equalto', proxmox_node_tf_role) | list }}"
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - role
+      - "{{ 'modify' if current else 'add' }}"
+      - "{{ proxmox_node_tf_role }}"
+      - --privs
+      - "{{ proxmox_node_tf_privs | join(',') }}"
+  when: not current or (current[0].privs.split(',') | sort) != (proxmox_node_tf_privs | sort)
+  changed_when: true
+
+- name: Consultar els usuaris de Proxmox
+  ansible.builtin.command: pveum user list --output-format json
+  register: proxmox_node_users
+  changed_when: false
+
+- name: Crear l'usuari de servei
+  ansible.builtin.command:
+    argv: [pveum, user, add, "{{ proxmox_node_tf_user }}", --comment, "Terraform VirtualCorp"]
+  when: proxmox_node_tf_user not in (proxmox_node_users.stdout | from_json | map(attribute='userid'))
+  changed_when: true
+
+- name: Consultar els permisos
+  ansible.builtin.command: pveum acl list --output-format json
+  register: proxmox_node_acl
+  changed_when: false
+
+- name: Donar el rol nomes als camins necessaris
+  ansible.builtin.command:
+    argv: [pveum, acl, modify, "{{ item }}", --users, "{{ proxmox_node_tf_user }}", --roles, "{{ proxmox_node_tf_role }}"]
+  loop: "{{ proxmox_node_tf_paths }}"
+  when: >-
+    proxmox_node_acl.stdout | from_json | selectattr('path', 'equalto', item)
+    | selectattr('ugid', 'equalto', proxmox_node_tf_user)
+    | selectattr('roleid', 'equalto', proxmox_node_tf_role) | list | length == 0
+  changed_when: true
+
+- name: Consultar els tokens de l'usuari
+  ansible.builtin.command:
+    argv: [pveum, user, token, list, "{{ proxmox_node_tf_user }}", --output-format, json]
+  register: proxmox_node_tokens
+  changed_when: false
+
+- name: Comprovar si el secret es al node de control
+  ansible.builtin.stat:
+    path: "{{ proxmox_node_tfvars }}"
+  delegate_to: localhost
+  register: proxmox_node_tfvars_stat
+
+# Proxmox nomes mostra el secret en crear el token: si falta un dels dos, es refa.
+- name: Crear el token i desar-lo en un fitxer local protegit
+  vars:
+    exists: "{{ proxmox_node_tf_token in (proxmox_node_tokens.stdout | from_json | map(attribute='tokenid')) }}"
+  when: not exists or not proxmox_node_tfvars_stat.stat.exists
+  block:
+    - name: Esborrar el token sense secret conegut
+      ansible.builtin.command:
+        argv: [pveum, user, token, remove, "{{ proxmox_node_tf_user }}", "{{ proxmox_node_tf_token }}"]
+      when: exists
+      changed_when: true
+
+    - name: Crear el token
+      ansible.builtin.command:
+        argv: [pveum, user, token, add, "{{ proxmox_node_tf_user }}", "{{ proxmox_node_tf_token }}", --privsep, "0", --output-format, json]
+      register: proxmox_node_new_token
+      changed_when: true
+      no_log: true
+
+    - name: Desar les credencials fora de Git
+      ansible.builtin.copy:
+        dest: "{{ proxmox_node_tfvars }}"
+        content: |
+          proxmox_api_token_id     = "{{ proxmox_node_tf_user }}!{{ proxmox_node_tf_token }}"
+          proxmox_api_token_secret = "{{ (proxmox_node_new_token.stdout | from_json).value }}"
+        mode: "0600"
+      delegate_to: localhost
+      no_log: true

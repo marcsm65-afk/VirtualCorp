@@ -1,0 +1,27 @@
+---
+proxmox_node_tf_user: terraform@pve
+proxmox_node_tf_token: deploy
+proxmox_node_tf_role: TerraformVCorp
+# Permisos minims per gestionar contenidors i plantilles
+proxmox_node_tf_privs:
+  - Datastore.AllocateSpace
+  - Datastore.AllocateTemplate
+  - Datastore.Audit
+  - SDN.Use
+  - Sys.AccessNetwork
+  - Sys.Audit
+  - VM.Allocate
+  - VM.Audit
+  - VM.Config.CPU
+  - VM.Config.Disk
+  - VM.Config.Memory
+  - VM.Config.Network
+  - VM.Config.Options
+  - VM.PowerMgmt
+proxmox_node_tf_paths:
+  - /nodes/pve01
+  - /sdn/zones/localnetwork
+  - /storage/local
+  - /storage/local-lvm
+  - /vms
+proxmox_node_tfvars: "{{ inventory_dir }}/../../../infrastructure/terraform/proxmox/terraform.local.tfvars"

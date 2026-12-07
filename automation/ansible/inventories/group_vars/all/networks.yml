@@ -1,0 +1,27 @@
+---
+# Font unica de les xarxes de clients. D'aqui surten els ambits de Kea i els
+# relays de cada router. Els enllacos rt* i el tunel WireGuard no hi son: no
+# tenen clients DHCP.
+vcorp_delegation: marcsanchezfp24
+vcorp_internal_domain: "{{ vcorp_delegation }}.lan"
+vcorp_dhcp_server: 10.24.0.136
+vcorp_dns_server: 10.24.0.137
+
+vcorp_networks:
+  - {id: 1, name: dmz, relay: vcorp-dmz, router: mikrotik0, interface: ether3, cidr: 10.24.0.192/27, gateway: 10.24.0.193, pool: 10.24.0.210 - 10.24.0.222, domain: "{{ vcorp_delegation }}.com"}
+  - {id: 2, name: privada, relay: vcorp-privada, router: mikrotik0, interface: ether4, cidr: 10.24.0.128/26, gateway: 10.24.0.129, pool: 10.24.0.150 - 10.24.0.190, domain: "{{ vcorp_internal_domain }}"}
+  - {id: 3, name: pl0, relay: vcorp-planta00, router: mikrotik1, interface: ether4, cidr: 10.24.0.0/25, gateway: 10.24.0.1, pool: 10.24.0.70 - 10.24.0.126, domain: "planta00.{{ vcorp_internal_domain }}"}
+  - {id: 4, name: pl1, relay: vcorp-planta01, router: mikrotik2, interface: ether4, cidr: 10.24.1.0/24, gateway: 10.24.1.1, pool: 10.24.1.100 - 10.24.1.254, domain: "planta01.{{ vcorp_internal_domain }}"}
+  - {id: 5, name: pl2, relay: vcorp-planta02, router: mikrotik2, interface: ether5, cidr: 10.24.2.0/24, gateway: 10.24.2.1, pool: 10.24.2.100 - 10.24.2.254, domain: "planta02.{{ vcorp_internal_domain }}"}
+  - {id: 6, name: pl3, relay: vcorp-planta03, router: mikrotik3, interface: ether3, cidr: 10.24.3.0/25, gateway: 10.24.3.1, pool: 10.24.3.70 - 10.24.3.126, domain: "planta03.{{ vcorp_internal_domain }}"}
+  - {id: 7, name: pl3_direccio, relay: vcorp-direccio, router: mikrotik3, interface: ether4, cidr: 10.24.3.128/25, gateway: 10.24.3.129, pool: 10.24.3.150 - 10.24.3.254, domain: "planta03.{{ vcorp_internal_domain }}"}
+
+# Pla d'adrecament versionat (noms, IP i MAC)
+vcorp_address_plan_file: "{{ inventory_dir }}/../../../configs/address-plan.tsv"
+vcorp_address_plan: >-
+  {%- set out = [] -%}
+  {%- for line in lookup('ansible.builtin.file', vcorp_address_plan_file).splitlines()[1:] if line | trim -%}
+  {%- set f = line.split('\t') -%}
+  {%- set _ = out.append({'hostname': f[0], 'network': f[1], 'ip': f[2], 'mac': f[3], 'assignment': f[4], 'description': f[5]}) -%}
+  {%- endfor -%}
+  {{ out }}

@@ -31,8 +31,10 @@ deploy_clone() {
   vbm clonevm "$tpl" --snapshot "$TPL_SNAPSHOT" --options link --name "$name" \
     --groups "$VM_EQUIPMENT_GROUP" --register >/dev/null
   # Una sola targeta, a la xarxa interna (DHCP). Mai NAT.
+  # Intel 82540EM i no virtio: amb virtio, VirtualBox 7.0 entrega sense dividir els
+  # paquets agrupats que envia RouterOS i les descarregues grans s'aturen.
   vbm modifyvm "$name" --memory "$ram" --cpus "$cpus" \
-    --nic1 intnet --intnet1 "$net" --nictype1 virtio --cableconnected1 on \
+    --nic1 intnet --intnet1 "$net" --nictype1 82540EM --cableconnected1 on \
     --nic2 none --nic3 none --nic4 none
   # clonevm hereta el grup de la plantilla; el fixem aqui
   vbm modifyvm "$name" --groups "$VM_EQUIPMENT_GROUP"

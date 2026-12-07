@@ -39,7 +39,7 @@ Noms exactes: `dmz`, `privada`, `pl0`, `pl1`, `pl2`, `pl3`, `pl3_direccio`, `rt0
 - Ping a 10.24.0.133 i entrar al web de Proxmox (`https://10.24.0.133:8006`).
 
 ## Problemes / coses a tenir en compte
-- Els servidors DHCP es configuren sols amb `make reset-routers` (`generate_dhcp_config` a `router_base.sh`): un per cada xarxa d'equips, cap als enllaços `rt*`. El rang comença a la porta d'enllaç + 20, així la 10.24.0.133 de `pve01` queda fora. El DNS és mikrotik0 (10.24.0.225).
-- Els routers han d'estar encesos abans que els clons perquè aquests rebin IP.
+- El DHCP el dona Kea des de `dhcp01` (`make deploy_dhcp`, vegeu [activitat4-dhcp.md](activitat4-dhcp.md)). Per a una prova sense Kea, `ROUTER_DHCP=1 make reset-routers` crea un DHCP provisional als routers.
+- Els routers, `pve01` i `dhcp01` han d'estar encesos abans que els clons perquè aquests rebin IP.
 - La virtualització niuada depèn de la CPU i de la versió de VirtualBox.
 - El mòdul `kvm` del host ha d'estar descarregat perquè VirtualBox funcioni.

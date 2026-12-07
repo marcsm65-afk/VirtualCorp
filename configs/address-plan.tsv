@@ -2,6 +2,7 @@ hostname	xarxa	ip	mac	assignacio	descripcio
 pve01	privada	10.24.0.133	08:00:27:9b:c7:d1	estatica	Node Proxmox VE
 dbsrv	privada	10.24.0.134	08:00:27:3c:cf:09	reserva	Servidor de bases de dades
 infosrv	privada	10.24.0.135	08:00:27:68:55:4c	reserva	Servidor documental i de fitxers
+dhcp01	privada	10.24.0.136	02:00:00:00:00:88	estatica	Kea DHCP (LXC 201, Terraform)
 websrv	dmz	10.24.0.197	08:00:27:8c:7c:f9	reserva	Servidor web public
 expo1	pl0	10.24.0.33	08:00:27:ca:ee:f5	reserva	Expositor 1
 expo2	pl0	10.24.0.34	-	reservada	Expositor 2 (no desplegat)

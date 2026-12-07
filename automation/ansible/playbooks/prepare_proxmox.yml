@@ -1,0 +1,20 @@
+---
+- name: Iniciar pve01
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Aplicar el rol d'inici a pve01
+      ansible.builtin.include_role:
+        name: start_vm
+      vars:
+        vm_name: pve01
+
+- name: Preparar el node Proxmox per a Terraform
+  hosts: proxmox
+  gather_facts: false
+  pre_tasks:
+    - name: Esperar que pve01 respongui
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+  roles:
+    - proxmox_node

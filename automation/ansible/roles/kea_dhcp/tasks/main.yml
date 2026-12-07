@@ -1,0 +1,72 @@
+---
+- name: Comprovar que cada reserva es dins la seva xarxa i fora del pool
+  vars:
+    net: "{{ vcorp_networks | selectattr('name', 'equalto', item.network) | first }}"
+    ends: "{{ net.pool.split(' - ') | map('ansible.utils.ipaddr', 'int') | map('int') | list }}"
+    ip_int: "{{ item.ip | ansible.utils.ipaddr('int') | int }}"
+  ansible.builtin.assert:
+    that:
+      - item.ip is ansible.utils.in_network(net.cidr)
+      - (ip_int | int) < ends[0] or (ip_int | int) > ends[1]
+    fail_msg: "{{ item.hostname }}: {{ item.ip }} no encaixa amb {{ net.cidr }} o es dins del pool {{ net.pool }}"
+    quiet: true
+  loop: "{{ kea_dhcp_reservations }}"
+  loop_control:
+    label: "{{ item.hostname }}"
+
+- name: Comprovar que no hi ha IP ni MAC repetides
+  ansible.builtin.assert:
+    that:
+      - kea_dhcp_reservations | map(attribute='ip') | unique | length == kea_dhcp_reservations | length
+      - kea_dhcp_reservations | map(attribute='mac') | map('lower') | unique | length == kea_dhcp_reservations | length
+    quiet: true
+
+- name: Instal·lar Kea DHCPv4
+  ansible.builtin.apt:
+    name: kea-dhcp4-server
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 86400
+
+# La versio candidata viu a /etc/kea perque el perfil AppArmor de Kea nomes
+# deixa llegir aquest directori.
+- name: Escriure la configuració candidata
+  ansible.builtin.template:
+    src: kea-dhcp4.conf.j2
+    dest: "{{ kea_dhcp_config }}.candidata"
+    owner: root
+    group: _kea
+    mode: "0640"
+
+- name: Validar la configuració candidata
+  ansible.builtin.command:
+    argv: [kea-dhcp4, -t, "{{ kea_dhcp_config }}.candidata"]
+  changed_when: false
+
+- name: Activar la configuració validada
+  ansible.builtin.copy:
+    src: "{{ kea_dhcp_config }}.candidata"
+    dest: "{{ kea_dhcp_config }}"
+    remote_src: true
+    owner: root
+    group: _kea
+    mode: "0640"
+  notify: Reiniciar Kea
+
+- name: Habilitar i iniciar Kea
+  ansible.builtin.systemd_service:
+    name: kea-dhcp4-server
+    enabled: true
+    state: started
+
+- name: Aplicar els reinicis pendents
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprovar que Kea escolta al port 67
+  ansible.builtin.command: ss -H -lnu sport = :67
+  register: kea_dhcp_socket
+  changed_when: false
+  until: kea_dhcp_socket.stdout | length > 0
+  retries: 10
+  delay: 2

@@ -1,0 +1,35 @@
+{# Es construeix com a dades i es serialitza a JSON: aixi no hi ha comes soltes #}
+{% set subnets = [] %}
+{% for n in vcorp_networks %}
+{%   set res = [] %}
+{%   for r in kea_dhcp_reservations | selectattr('network', 'equalto', n.name) | sort(attribute='hostname') %}
+{%     set _ = res.append({'hw-address': r.mac | lower, 'ip-address': r.ip, 'hostname': r.hostname}) %}
+{%   endfor %}
+{%   set _ = subnets.append({
+       'id': n.id,
+       'subnet': n.cidr,
+       'user-context': {'xarxa': n.name},
+       'pools': [{'pool': n.pool}],
+       'relay': {'ip-addresses': [n.gateway]},
+       'option-data': [
+         {'name': 'routers', 'data': n.gateway},
+         {'name': 'domain-name', 'data': n.domain},
+         {'name': 'domain-search', 'data': ([n.domain, vcorp_internal_domain] | unique | join(', '))}
+       ],
+       'reservations': res
+     }) %}
+{% endfor %}
+{{ {'Dhcp4': {
+     'interfaces-config': {'interfaces': [kea_dhcp_interface], 'service-sockets-max-retries': 10, 'service-sockets-retry-wait-time': 3000},
+     'authoritative': true,
+     'valid-lifetime': kea_dhcp_valid_lifetime,
+     'renew-timer': kea_dhcp_renew_timer,
+     'rebind-timer': kea_dhcp_rebind_timer,
+     'lease-database': {'type': 'memfile', 'persist': true, 'lfc-interval': 3600},
+     'host-reservation-identifiers': ['hw-address'],
+     'reservations-in-subnet': true,
+     'reservations-out-of-pool': true,
+     'option-data': [{'name': 'domain-name-servers', 'data': vcorp_dns_server}],
+     'subnet4': subnets,
+     'loggers': [{'name': 'kea-dhcp4', 'severity': 'INFO', 'output-options': [{'output': 'stdout'}]}]
+   }} | to_nice_json(indent=2) }}

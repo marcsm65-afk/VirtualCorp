@@ -1,0 +1,6 @@
+---
+# Acces als equips interns: sempre saltant per mikrotik0, aixi els playbooks
+# funcionen tant si el tunel WireGuard esta actiu com si no.
+vcorp_ssh_key: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/vcorp_sysadmin"
+vcorp_jump_command: "ssh -i {{ vcorp_ssh_key }} -o BatchMode=yes -p 2200 -W %h:%p sysadmin@127.0.0.1"
+vcorp_jump_args: "-o ProxyCommand='{{ vcorp_jump_command }}' -o StrictHostKeyChecking=accept-new"
