@@ -15,7 +15,7 @@ for t in "$TPL_SERVER_NAME" "$TPL_DESKTOP_NAME"; do
 done
 
 deploy_clone() {
-  local name="$1" kind="$2" net="$3" ram="$4" cpus="$5" tpl
+  local name="$1" kind="$2" net="$3" ram="$4" cpus="$5" autostart="${6:-}" tpl
   case "$kind" in
     server|printer) tpl="$TPL_SERVER_NAME" ;;
     desktop)        tpl="$TPL_DESKTOP_NAME" ;;
@@ -44,12 +44,12 @@ deploy_clone() {
   # El serial DMI es el que el servei firstboot fa servir com a hostname
   vbm setextradata "$name" "VBoxInternal/Devices/pcbios/0/Config/DmiSystemSerial" "$name"
   vbm setextradata "$name" "VBoxInternal/Devices/pcbios/0/Config/DmiSystemProduct" "VirtualCorp-$kind"
-  [ "${NO_START:-0}" = "1" ] || vbm startvm "$name" --type headless >/dev/null
+  [ "${NO_START:-0}" = "1" ] || [ "$autostart" = "no" ] || vbm startvm "$name" --type headless >/dev/null
 }
 
 for row in "${EQUIPMENT[@]}"; do
-  IFS='|' read -r n k net ram cpus <<<"$row"
-  deploy_clone "$n" "$k" "$net" "$ram" "$cpus"
+  IFS='|' read -r n k net ram cpus autostart <<<"$row"
+  deploy_clone "$n" "$k" "$net" "$ram" "$cpus" "$autostart"
 done
 log_ok "Clons desplegats"
 

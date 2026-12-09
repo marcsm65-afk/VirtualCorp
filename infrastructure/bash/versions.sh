@@ -5,15 +5,19 @@
 # --- Debian ---------------------------------------------------------------
 DEBIAN_VERSION="${DEBIAN_VERSION:-13.7.0}"
 DEBIAN_ISO_NAME="debian-${DEBIAN_VERSION}-amd64-netinst.iso"
+# La URL de l'enunciat (debian-cd/13.7.0/...) dona 404 des que va sortir la 13.8.0:
+# Debian mou les versions antigues a l'arxiu. Es canvia conscientment a l'arxiu
+# oficial, mantenint la mateixa versio i el mateix sha256.
 DEBIAN_ISO_URL="${DEBIAN_ISO_URL:-https://cdimage.debian.org/cdimage/archive/${DEBIAN_VERSION}/amd64/iso-cd/${DEBIAN_ISO_NAME}}"
-# Opcional: si es posa el sha256 es comprova despres de descarregar
-DEBIAN_ISO_SHA256="${DEBIAN_ISO_SHA256:-}"
+# Del fitxer oficial SHA256SUMS de Debian. Si no coincideix, el desplegament s'atura.
+DEBIAN_ISO_SHA256="${DEBIAN_ISO_SHA256:-a7ef94ac2fb9a7fec454552abd629b7cc9d5155c886165a45649f5ce6167e355}"
 
 # --- Proxmox VE -----------------------------------------------------------
 PVE_VERSION="${PVE_VERSION:-9.2-1}"
 PVE_ISO_NAME="proxmox-ve_${PVE_VERSION}.iso"
-PVE_ISO_URL="${PVE_ISO_URL:-https://enterprise.proxmox.com/iso/${PVE_ISO_NAME}}"
-PVE_ISO_SHA256="${PVE_ISO_SHA256:-}"
+PVE_ISO_URL="${PVE_ISO_URL:-https://download.proxmox.com/iso/${PVE_ISO_NAME}}"
+# Del fitxer oficial SHA256SUMS de Proxmox
+PVE_ISO_SHA256="${PVE_ISO_SHA256:-4e88fe416df9b527624a175f24c9aa07c714d3332afb1ee3dbf3879573ef2c6c}"
 
 # --- Directoris -----------------------------------------------------------
 ISO_DIR="${ISO_DIR:-$HOME/.cache/vcorp/iso}"

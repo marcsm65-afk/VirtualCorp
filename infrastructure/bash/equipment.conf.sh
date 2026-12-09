@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Inventari d'equips de la delegacio 24 (sense pve01, que te el seu script).
-# Format:  nom|tipus|xarxa interna|RAM MB|CPUs
+# Format:  nom|tipus|xarxa interna|RAM MB|CPUs[|no]
+#   "no" al final: es crea pero no s'arrenca en desplegar (per estalviar RAM)
 #   tipus: server | printer (plantilla server)  /  desktop (plantilla desktop)
 # Xarxes valides: dmz privada pl0 pl1 pl2 pl3 pl3_direccio
 # Noms segons docs/statement.html. Les adreces i les MAC son a configs/address-plan.tsv.
@@ -17,8 +18,14 @@ EQUIPMENT=(
   "printer1|printer|pl1|256|1"
   "printer2|printer|pl2|256|1"
   "printer3|printer|pl3|256|1"
-  # Expositor i llocs d'usuari (LXQt)
+  # Expositors i consergeria (planta baixa, LXQt)
   "expo1|desktop|pl0|768|2"
+  "expo2|desktop|pl0|768|2|no"
+  "expo3|desktop|pl0|768|2|no"
+  "expo4|desktop|pl0|768|2|no"
+  "conserge1|desktop|pl0|768|2|no"
+  "conserge2|desktop|pl0|768|2|no"
+  # Llocs d'usuari de les plantes (LXQt)
   "pc-pl1-01|desktop|pl1|768|2"
   "pc-pl2-01|desktop|pl2|768|2"
   "pc-pl3-01|desktop|pl3|768|2"

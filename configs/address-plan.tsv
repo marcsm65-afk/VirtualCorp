@@ -6,10 +6,12 @@ dhcp01	privada	10.24.0.136	02:00:00:00:00:88	estatica	Kea DHCP (LXC 201, Terrafo
 dns01	privada	10.24.0.137	02:00:00:00:00:89	terraform	BIND9 DNS (LXC 202, Terraform; reserva Kea)
 websrv	dmz	10.24.0.197	08:00:27:8c:7c:f9	reserva	Servidor web public
 expo1	pl0	10.24.0.33	08:00:27:ca:ee:f5	reserva	Expositor 1
-expo2	pl0	10.24.0.34	-	reservada	Expositor 2 (no desplegat)
-expo3	pl0	10.24.0.35	-	reservada	Expositor 3 (no desplegat)
-expo4	pl0	10.24.0.36	-	reservada	Expositor 4 (no desplegat)
+expo2	pl0	10.24.0.34	08:00:27:24:00:34	reserva	Expositor 2
+expo3	pl0	10.24.0.35	08:00:27:24:00:35	reserva	Expositor 3
+expo4	pl0	10.24.0.36	08:00:27:24:00:36	reserva	Expositor 4
 printer0	pl0	10.24.0.65	08:00:27:04:e7:42	reserva	Impressora planta baixa
+conserge1	pl0	-	08:00:27:24:00:41	pool	Consergeria 1 (lloc Windows a l'enunciat; aqui Debian LXQt)
+conserge2	pl0	-	08:00:27:24:00:42	pool	Consergeria 2 (lloc Windows a l'enunciat; aqui Debian LXQt)
 printer1	pl1	10.24.1.65	08:00:27:5c:94:b1	reserva	Impressora planta 1
 printer2	pl2	10.24.2.65	08:00:27:5b:52:ed	reserva	Impressora planta 2
 printer3	pl3	10.24.3.65	08:00:27:99:ed:90	reserva	Impressora planta 3
