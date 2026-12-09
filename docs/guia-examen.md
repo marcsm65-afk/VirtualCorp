@@ -97,6 +97,24 @@ Perquè un client agafi la configuració nova sense reiniciar: `ssh sysadmin@<IP
 
 Provat: funciona tal qual.
 
+### Canviar la IP d'un router en una LAN (exemple: mikrotik2 a la planta 1, de .1 a .2)
+La IP del router és la passarel·la dels clients, l'adreça del relay i un registre DNS. Es fa sense tall: primer s'afegeix la nova, es migren els clients i després es treu la vella.
+
+1. Fitxers:
+   - `networks.yml`, xarxa `pl1`: `gateway: 10.24.1.2`. D'aquí surten l'opció de passarel·la de Kea i el `local-address` del relay.
+   - `dns.yml`: `{name: gw, ip: 10.24.1.2}` a `planta01` i pujar el serial.
+   - `infrastructure/bash/deploy_routers.sh`: a `mikrotik2`, `"10.24.1.2/24"`, perquè un `make reset-routers` ho mantingui.
+2. Router, afegint la nova sense treure la vella:
+   `ssh sysadmin@10.24.0.230 '/ip address add address=10.24.1.2/24 interface=ether4'`
+3. `cd automation/ansible && ansible-playbook playbooks/configure_dhcp_dns.yml --limit dhcp01,dns01,mikrotik2` (uns 55 s; actualitza Kea, BIND9 i el relay).
+4. Clients de la planta: `ssh sysadmin@<IP> 'sudo dhcpcd -n enp0s3'` i comprovar amb `ip r` que la passarel·la és `10.24.1.2`.
+5. Treure la vella: `ssh sysadmin@10.24.0.230 '/ip address remove [find address="10.24.1.1/24"]'`
+6. Comprovar: `/ip address print`, `/ip dhcp-relay print`, `ping 1.1.1.1` des d'un client i `dig @10.24.0.137 -x 10.24.1.2 +short`.
+
+Provat: funciona tal qual. RIP no s'ha de tocar perquè la xarxa (10.24.1.0/24) no canvia.
+
+Si l'IP és d'un enllaç entre routers (`rt*`), a més cal canviar la ruta per defecte del router veí (`/ip route set [find dst-address=0.0.0.0/0] gateway=...`), l'`ansible_host` del router a `inventories/lab.yml`, `ROUTER_MGMT_IPS` al `Makefile` i el registre `mikrotikN` a `dns.yml`.
+
 ### Afegir una reserva DHCP a un equip nou
 1. Afegir una línia a `configs/address-plan.tsv`: `nom<TAB>xarxa<TAB>IP<TAB>MAC<TAB>reserva<TAB>descripció`. La IP ha de ser de la xarxa i **fora del pool**; el rol ho comprova.
 2. `make dhcp_dns`.

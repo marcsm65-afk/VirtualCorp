@@ -3,7 +3,7 @@
 # la IP a configs/address-plan.tsv, la mateixa font que les reserves de Kea.
 # Cal augmentar el serial (AAAAMMDDnn) quan canviin els registres.
 # ptr: false = alies; no genera registre a la zona inversa (cada IP en te un de sol).
-vcorp_dns_serial: 2026120902
+vcorp_dns_serial: 2026120904
 
 vcorp_plan_ips: >-
   {{ dict(vcorp_address_plan | rejectattr('ip', 'equalto', '-') | map(attribute='hostname')
