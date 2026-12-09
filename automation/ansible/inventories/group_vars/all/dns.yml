@@ -2,7 +2,8 @@
 # Dades de les zones DNS. Les adreces dels equips no s'escriuen aqui: "host" busca
 # la IP a configs/address-plan.tsv, la mateixa font que les reserves de Kea.
 # Cal augmentar el serial (AAAAMMDDnn) quan canviin els registres.
-vcorp_dns_serial: 2026120701
+# ptr: false = alies; no genera registre a la zona inversa (cada IP en te un de sol).
+vcorp_dns_serial: 2026120901
 
 vcorp_plan_ips: >-
   {{ dict(vcorp_address_plan | rejectattr('ip', 'equalto', '-') | map(attribute='hostname')
@@ -14,15 +15,15 @@ vcorp_dns_zones:
   # Equips de la DMZ
   - name: "{{ vcorp_public_domain }}"
     records:
-      - {name: ns1, host: dns01}
-      - {name: websrv, host: websrv}
+      - {name: ns1, host: dns01, ptr: false}
+      - {name: websrv, host: websrv, ptr: false}
       - {name: www, cname: websrv}
 
   # Zona interna: servidors, impressores i routers
   - name: "{{ vcorp_internal_domain }}"
     delegations: [planta00, planta01, planta02, planta03]
     records:
-      - {name: ns1, host: dns01}
+      - {name: ns1, host: dns01, ptr: false}
       - {name: dns01, host: dns01}
       - {name: dhcp01, host: dhcp01}
       - {name: pve01, host: pve01}
@@ -42,19 +43,26 @@ vcorp_dns_zones:
   - name: "planta00.{{ vcorp_internal_domain }}"
     records:
       - {name: gw, ip: 10.24.0.1}
-      - {name: printer, host: printer0}
+      - {name: printer, host: printer0, ptr: false}
       - {name: expo1, host: expo1}
+      - {name: expo2, host: expo2}
+      - {name: expo3, host: expo3}
+      - {name: expo4, host: expo4}
   - name: "planta01.{{ vcorp_internal_domain }}"
     records:
       - {name: gw, ip: 10.24.1.1}
-      - {name: printer, host: printer1}
+      - {name: printer, host: printer1, ptr: false}
   - name: "planta02.{{ vcorp_internal_domain }}"
     records:
       - {name: gw, ip: 10.24.2.1}
-      - {name: printer, host: printer2}
+      - {name: printer, host: printer2, ptr: false}
   # Direccio forma part de la planta 3: els seus noms porten el sufix -direccio
   - name: "planta03.{{ vcorp_internal_domain }}"
     records:
       - {name: gw, ip: 10.24.3.1}
-      - {name: printer, host: printer3}
+      - {name: printer, host: printer3, ptr: false}
       - {name: gw-direccio, ip: 10.24.3.129}
+
+# Zona inversa de tota la delegacio (10.24.0.0/16). Es genera sola a partir dels
+# registres A de dalt, aixi directa i inversa no es poden contradir.
+vcorp_reverse_zone: 24.10.in-addr.arpa

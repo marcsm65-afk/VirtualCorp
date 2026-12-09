@@ -1,0 +1,8 @@
+---
+# Ordre d'arrencada del laboratori (make start_lab / make stop_lab)
+# 1. routers  2. pve01 (arrenca sol dhcp01 i dns01)  3. alguns clients de prova
+vcorp_lab_clients:
+  - websrv
+  - dbsrv
+  - printer0
+  - pc-pl1-01

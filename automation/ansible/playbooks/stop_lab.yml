@@ -1,0 +1,29 @@
+---
+# Atura tot en ordre invers: equips, pve01 i routers
+- name: Aturar el laboratori
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Llistar les maquines en marxa
+      ansible.builtin.command: "{{ vboxmanage_bin }} list runningvms"
+      register: lab_running
+      changed_when: false
+
+    - name: Aturar els equips
+      ansible.builtin.include_role:
+        name: stop_vm
+      vars:
+        vm_name: "{{ item }}"
+      loop: >-
+        {{ lab_running.stdout_lines | map('regex_replace', '^"(.*)" .*$', '\1')
+           | reject('in', mikrotik_routers + ['pve01']) | list }}
+
+    - name: Aturar pve01 (atura tambe els contenidors)
+      ansible.builtin.include_role:
+        name: stop_vm
+      vars:
+        vm_name: pve01
+        vm_shutdown_retries: 90
+
+- name: Aturar els routers
+  ansible.builtin.import_playbook: stop_routers.yml

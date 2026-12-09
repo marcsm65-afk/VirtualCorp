@@ -11,6 +11,13 @@
 
 # La primera vegada el DNS que anuncia Kea es aquest mateix equip, que encara no
 # te BIND9. Es resol amb el reenviador nomes mentre s'instal.la el paquet.
+- name: Comprovar que cap IP te dos registres PTR
+  ansible.builtin.assert:
+    that:
+      - bind_dns_ptr_records | map(attribute='name') | unique | length == bind_dns_ptr_records | length
+    fail_msg: "Hi ha IP amb mes d'un PTR: marqueu els alies amb ptr: false"
+    quiet: true
+
 - name: Consultar si BIND9 ja esta instal·lat
   ansible.builtin.stat:
     path: /usr/sbin/named

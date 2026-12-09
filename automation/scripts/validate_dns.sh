@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prova BIND9: registres amb dig des de dns01 i resolucio des d'un client de cada
+# Prova BIND9: zones directes i inversa amb dig des de dns01 i resolucio des d'un client de cada
 # segment (els inicia d'un en un i els torna a aturar).
 # Us: validate_dns.sh [--servidor] [VM...]   (--servidor: sense clients)
 set -uo pipefail
@@ -25,6 +25,13 @@ check "websrv.$D.com" "$(q "websrv.$D.com")" "$(plan_ip websrv)"
 for h in pve01 dhcp01 dns01 dbsrv infosrv websrv printer0 printer1 printer2 printer3; do check "$h.$D.lan" "$(q "$h.$D.lan")" "$(plan_ip "$h")"; done
 for n in 0 1 2 3; do check "printer.planta0$n.$D.lan" "$(q "printer.planta0$n.$D.lan")" "$(plan_ip "printer$n")"; done
 check "expo1.planta00.$D.lan" "$(q "expo1.planta00.$D.lan")" "$(plan_ip expo1)"
+echo "== Zona inversa (24.10.in-addr.arpa)"
+check "NS 24.10.in-addr.arpa" "$(q 24.10.in-addr.arpa NS)" "ns1.$D.lan."
+for h in pve01 dhcp01 dns01 dbsrv infosrv websrv printer0 printer1 printer2 printer3 expo1; do
+  ip="$(plan_ip "$h")"; want="$h.$D.lan."; case $h in expo*) want="$h.planta00.$D.lan.";; esac
+  check "PTR $ip" "$(q -x "$ip")" "$want"
+done
+check "PTR 10.24.0.225" "$(q -x 10.24.0.225)" "mikrotik0.$D.lan."
 echo "== TCP, inexistent, extern i transferencia"
 check "TCP websrv.$D.com" "$(q "+tcp websrv.$D.com")" "$(plan_ip websrv)"
 check "noexisteix.$D.lan" "$("${SSH[@]}" "root@$DNS" "dig @$DNS noexisteix.$D.lan" | grep -oE 'status: [A-Z]+')" "status: NXDOMAIN"

@@ -1,0 +1,45 @@
+---
+# Arrenca el laboratori en ordre i comprova que DHCP i DNS responen.
+# Clients diferents: -e '{"vcorp_lab_clients": ["expo1"]}'
+- name: Iniciar routers i pve01
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Iniciar les maquines d'infraestructura
+      ansible.builtin.include_role:
+        name: start_vm
+      vars:
+        vm_name: "{{ item }}"
+      loop: "{{ mikrotik_routers + ['pve01'] }}"
+
+- name: Esperar els serveis de pve01
+  hosts: proxmox_lxc
+  gather_facts: false
+  tasks:
+    - name: Esperar que el contenidor respongui per SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 400
+        sleep: 5
+
+    - name: Comprovar Kea
+      ansible.builtin.command: systemctl is-active kea-dhcp4-server
+      when: inventory_hostname in groups['kea_dhcp']
+      changed_when: false
+
+    - name: Comprovar que BIND9 resol noms interns
+      ansible.builtin.command: "dig +short @127.0.0.1 dbsrv.{{ vcorp_internal_domain }}"
+      when: inventory_hostname in groups['bind_dns']
+      register: lab_dns
+      changed_when: false
+      failed_when: lab_dns.stdout | trim != vcorp_plan_ips['dbsrv']
+
+- name: Iniciar els clients de prova
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Iniciar cada client
+      ansible.builtin.include_role:
+        name: start_vm
+      vars:
+        vm_name: "{{ item }}"
+      loop: "{{ vcorp_lab_clients }}"

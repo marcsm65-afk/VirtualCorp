@@ -13,7 +13,9 @@ $ORIGIN {{ item.name }}.
 {% endfor %}
 
 {% for r in item.records %}
-{% if r.cname is defined %}
+{% if r.ptr is defined and r.ptr is string %}
+{{ r.name }} IN PTR {{ r.ptr }}
+{% elif r.cname is defined %}
 {{ r.name }} IN CNAME {{ r.cname }}
 {% else %}
 {{ r.name }} IN A {{ r.ip if r.ip is defined else vcorp_plan_ips[r.host] }}

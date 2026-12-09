@@ -1,6 +1,18 @@
 ---
 bind_dns_serial: "{{ vcorp_dns_serial }}"
-bind_dns_zones: "{{ vcorp_dns_zones }}"
+# PTR: un per cada registre A que no sigui un alies (ptr: false)
+bind_dns_ptr_records: >-
+  {%- set out = [] -%}
+  {%- for z in vcorp_dns_zones -%}
+  {%- for r in z.records if r.cname is not defined and r.ptr | default(true) -%}
+  {%- set ip = r.ip if r.ip is defined else vcorp_plan_ips[r.host] -%}
+  {%- set o = ip.split('.') -%}
+  {%- set _ = out.append({'name': o[3] ~ '.' ~ o[2], 'ptr': r.name ~ '.' ~ z.name ~ '.'}) -%}
+  {%- endfor -%}
+  {%- endfor -%}
+  {{ out }}
+
+bind_dns_zones: "{{ vcorp_dns_zones + [{'name': vcorp_reverse_zone, 'records': bind_dns_ptr_records}] }}"
 bind_dns_primary_ns: "ns1.{{ vcorp_internal_domain }}."
 bind_dns_hostmaster: "hostmaster.{{ vcorp_internal_domain }}."
 bind_dns_zone_dir: /etc/bind/zones

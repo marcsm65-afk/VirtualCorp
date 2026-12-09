@@ -36,8 +36,11 @@ Les dades són a `automation/ansible/inventories/group_vars/all/dns.yml`. Les IP
 | `planta01.marcsanchezfp24.lan` | `printer`, `gw` |
 | `planta02.marcsanchezfp24.lan` | `printer`, `gw` |
 | `planta03.marcsanchezfp24.lan` | `printer`, `gw`, `gw-direccio` |
+| `24.10.in-addr.arpa` (inversa) | Un PTR per cada registre A que no sigui un àlies. Es genera sol a partir de les zones directes |
 
 Direcció forma part de la planta 3. Els noms dels seus equips amb adreça fixa porten el sufix `-direccio`. Els llocs d'usuari no es publiquen, perquè tenen una adreça dinàmica.
+
+Els àlies (`ptr: false`) no generen PTR, perquè cada IP en tingui un de sol: `printer.planta02` és un àlies i el PTR de 10.24.2.65 apunta a `printer2.marcsanchezfp24.lan`.
 
 Per canviar un registre: editar `dns.yml` o el pla, augmentar `vcorp_dns_serial` i executar `make deploy_dns`.
 
@@ -59,7 +62,8 @@ Per canviar un registre: editar `dns.yml` o el pla, augmentar `vcorp_dns_serial`
 
 | Prova | Resultat |
 |---|---|
-| SOA (amb autoritat) i NS de les 6 zones | Correcte |
+| SOA (amb autoritat) i NS de les 6 zones directes i de la inversa | Correcte |
+| PTR de servidors, impressores, `expo1` i `mikrotik0` | Coincideixen amb els registres A |
 | Registres A de servidors, impressores i `expo1` | Coincideixen amb el pla i les reserves |
 | Consulta per TCP | Correcte |
 | Nom intern inexistent | `NXDOMAIN` |

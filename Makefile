@@ -112,3 +112,12 @@ deploy_dns: prepare_proxmox
 
 validate_dns:
 	"$(PROJECT_ROOT)/automation/scripts/validate_dns.sh" $(VMS)
+
+# ---- Laboratori sencer ----
+.PHONY: start_lab stop_lab
+
+start_lab:
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/start_lab.yml
+
+stop_lab:
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/stop_lab.yml
