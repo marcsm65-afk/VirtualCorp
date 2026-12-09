@@ -114,10 +114,15 @@ validate_dns:
 	"$(PROJECT_ROOT)/automation/scripts/validate_dns.sh" $(VMS)
 
 # ---- Laboratori sencer ----
-.PHONY: start_lab stop_lab
+.PHONY: start_lab stop_lab dhcp_dns
 
 start_lab:
 	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/start_lab.yml
 
 stop_lab:
 	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/stop_lab.yml
+
+# Rapid (~50 s): nomes Kea i BIND9, sense Terraform ni routers. Per a canvis
+# d'IP, reserves, pools o registres DNS quan els contenidors ja existeixen.
+dhcp_dns:
+	cd "$(ANSIBLE_DIR)" && ansible-playbook playbooks/configure_dhcp_dns.yml --limit dhcp01,dns01

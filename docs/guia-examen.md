@@ -84,16 +84,29 @@ Des d'un client: `ip a`, `ip r` (passarel·la), `cat /etc/resolv.conf` (DNS 10.2
 
 ## 4. Modificacions típiques en directe
 
+`make dhcp_dns` (uns 50 s) aplica Kea i BIND9 sense Terraform ni routers. Fes-lo servir per canviar IP, reserves, pools o registres. `make deploy_dhcp` i `make deploy_dns` fan el desplegament complet (uns 3 minuts).
+
+Perquè un client agafi la configuració nova sense reiniciar: `ssh sysadmin@<IP antiga> 'sudo dhcpcd -n enp0s3'`. La sessió es talla, perquè la IP canvia.
+
+### Canviar la IP d'un equip amb reserva (exemple: printer1 de .65 a .66)
+1. A `configs/address-plan.tsv`, canviar `10.24.1.65` per `10.24.1.66` a la línia de `printer1`. Ha de ser fora del pool (pl1: .100-.254).
+2. A `dns.yml`, pujar `vcorp_dns_serial`. Els registres A i PTR agafen la IP del pla i no cal tocar-los.
+3. `make dhcp_dns`
+4. `ssh sysadmin@10.24.1.65 'sudo dhcpcd -n enp0s3'`
+5. Comprovar: `ssh sysadmin@10.24.1.66 hostname`, `dig @10.24.0.137 printer.planta01.marcsanchezfp24.lan +short` i `dig @10.24.0.137 -x 10.24.1.66 +short`.
+
+Provat: funciona tal qual.
+
 ### Afegir una reserva DHCP a un equip nou
 1. Afegir una línia a `configs/address-plan.tsv`: `nom<TAB>xarxa<TAB>IP<TAB>MAC<TAB>reserva<TAB>descripció`. La IP ha de ser de la xarxa i **fora del pool**; el rol ho comprova.
-2. `make deploy_dhcp`.
-3. Per publicar-lo al DNS: afegir `{name: nom, host: nom}` a la zona que toqui de `dns.yml`, pujar el serial i fer `make deploy_dns`. El PTR surt sol.
+2. `make dhcp_dns`.
+3. Per publicar-lo al DNS: afegir `{name: nom, host: nom}` a la zona que toqui de `dns.yml`, pujar el serial i fer `make dhcp_dns`. El PTR surt sol.
 
 ### Canviar el pool d'una xarxa
-Editar `pool:` a `networks.yml` i fer `make deploy_dhcp`. Kea es valida (`kea-dhcp4 -t`) abans de reiniciar-se.
+Editar `pool:` a `networks.yml` i fer `make dhcp_dns`. Kea es valida (`kea-dhcp4 -t`) abans de reiniciar-se.
 
 ### Afegir o canviar un registre DNS
-Editar `dns.yml`, pujar `vcorp_dns_serial` (AAAAMMDDnn) i fer `make deploy_dns`. Les zones es validen amb `named-checkzone` abans de substituir-les i es recarreguen amb `rndc reload`.
+Editar `dns.yml`, pujar `vcorp_dns_serial` (AAAAMMDDnn) i fer `make dhcp_dns`. Les zones es validen amb `named-checkzone` abans de substituir-les i es recarreguen amb `rndc reload`.
 
 ### Canviar la RAM d'un contenidor
 `variables.tf` → `memory_mb`, després `make terraform_plan`. Ha de dir `1 to change` i no `replace`. Després `make terraform_apply`.
